@@ -39,6 +39,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.emanueleborges.androidhub.domain.model.User
+import com.emanueleborges.androidhub.presentation.ui.ads.AdBanner
 import com.emanueleborges.androidhub.presentation.ui.theme.AndroidHubTheme
 import com.emanueleborges.androidhub.presentation.viewmodel.UserUiState
 import com.emanueleborges.androidhub.presentation.viewmodel.UserViewModel
@@ -105,6 +106,11 @@ private fun UserList(users: List<User>) {
     ) {
         items(users, key = { it.id }) { user ->
             UserCard(user = user, onClick = { uriHandler.openUri(user.profileUrl) })
+        }
+        if (users.isNotEmpty()) {
+            item(key = "ad_banner", contentType = "ad") {
+                AdBanner()
+            }
         }
     }
 }

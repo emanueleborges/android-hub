@@ -16,6 +16,15 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        // AdMob: IDs de TESTE oficiais do Google por padrão.
+        // Para produção, defina admobAppId / admobBannerId em ~/.gradle/gradle.properties (fora do Git).
+        val admobAppId = providers.gradleProperty("admobAppId")
+            .getOrElse("ca-app-pub-3940256099942544~3347511713")
+        val admobBannerId = providers.gradleProperty("admobBannerId")
+            .getOrElse("ca-app-pub-3940256099942544/9214589741")
+        manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
     }
 
     buildTypes {
@@ -69,6 +78,9 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+
+    // AdMob (Google Mobile Ads SDK)
+    implementation(libs.play.services.ads)
 
     // Coil
     implementation(libs.coil.compose)
