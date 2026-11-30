@@ -17,7 +17,8 @@ Projeto desenvolvido para consolidar conhecimentos em Android moderno.
 |---|---|
 | Linguagem | Kotlin 2.0 |
 | UI | Jetpack Compose + Material 3 (dynamic color, pull-to-refresh) |
-| Arquitetura | Clean Architecture + MVVM, estado de UI unidirecional |
+| Arquitetura | Multi-módulo + Clean Architecture + MVVM, estado de UI unidirecional |
+| Build | Gradle Kotlin DSL, Version Catalog, convention plugins (`build-logic`) |
 | Injeção de dependência | Hilt (Dagger) com KSP |
 | Rede | Retrofit + Gson + OkHttp Logging Interceptor |
 | Persistência | Room (cache offline como fonte única da verdade) |
@@ -27,21 +28,65 @@ Projeto desenvolvido para consolidar conhecimentos em Android moderno.
 | Testes | JUnit 4 + MockK + kotlinx-coroutines-test |
 | CI | GitHub Actions (testes + build a cada push) |
 
-## 🏗️ Arquitetura
+## 🏗️ Arquitetura modular
 
 ```
-com.emanueleborges.androidhub
-├── data
-│   ├── local        → Room: AppDatabase, UserDao, UserEntity
-│   ├── remote       → Retrofit: ApiService, UserDto
-│   └── repository   → UserRepositoryImpl + mappers (DTO → Entity → Domain)
-├── domain
-│   ├── model        → User (modelo de negócio, sem dependência de framework)
-│   └── repository   → UserRepository (contrato)
-├── presentation
-│   ├── viewmodel    → UserViewModel + UserUiState
-│   └── ui           → HomeScreen (Compose), tema e ads/AdBanner
-└── di               → NetworkModule, DatabaseModule, RepositoryModule
+AndroidHub
+├── app                  → Application, MainActivity; monta o grafo do Hilt
+├── feature
+│   └── users            → UsersScreen (Compose) + UserViewModel + UserUiState
+├── core
+│   ├── domain           → Kotlin puro (JVM): User + contrato UserRepository
+│   ├── data             → Retrofit, Room, UserRepositoryImpl, mappers, módulos Hilt
+│   ├── designsystem     → Tema Material 3
+│   └── ads              → AdBanner (Compose) + inicialização do AdMob
+└── build-logic          → Convention plugins (configuração de build compartilhada)
+```
+
+```mermaid
+graph TD
+    app --> feature_users[":feature:users"]
+    app --> core_data[":core:data"]
+    app --> core_designsystem[":core:designsystem"]
+    app --> core_ads[":core:ads"]
+    feature_users --> core_domain[":core:domain"]
+    feature_users --> core_designsystem
+    feature_users --> core_ads
+    core_data --> core_domain
+```
+
+**Regras de dependência**
+
+- `:feature:users` **não depende de `:core:data`**: a tela só conhece o contrato `UserRepository` do domínio.
+  A implementação é injetada pelo Hilt, e quem liga as duas pontas é o `:app`.
+- `:core:domain` é um módulo **Kotlin/JVM puro**, sem Android SDK, Room ou Retrofit. Compila mais rápido
+  e garante, pelo compilador, que regras de negócio não dependem de framework.
+- Módulos pequenos e independentes permitem **build incremental e paralelo**: mudar a UI não recompila a camada de dados.
+
+**Convention plugins (`build-logic`)**
+
+Em vez de repetir `compileSdk`, `minSdk`, versão do Java, Compose e Hilt em cada `build.gradle.kts`,
+a configuração fica em plugins reutilizáveis:
+
+| Plugin | O que aplica |
+|---|---|
+| `androidhub.android.application` | AGP application + Kotlin, SDKs, Java 17 |
+| `androidhub.android.library` | AGP library + Kotlin, SDKs, Java 17 |
+| `androidhub.android.compose` | Compose compiler + BOM, UI, Material 3, tooling |
+| `androidhub.android.hilt` | KSP + Hilt + dependências |
+| `androidhub.android.feature` | library + compose + hilt + domain/designsystem + lifecycle + testes |
+| `androidhub.jvm.library` | Kotlin/JVM puro |
+
+Com isso, um módulo de feature novo se declara em poucas linhas:
+
+```kotlin
+plugins {
+    id("androidhub.android.feature")
+}
+
+android {
+    namespace = "com.emanueleborges.androidhub.feature.users"
+}
 ```
 
 **Fluxo de dados (offline-first):**
@@ -61,8 +106,9 @@ API GitHub ──refreshUsers()──▶ Room ──Flow──▶ Repository ─
 - A largura do banner é medida com `BoxWithConstraints` (respeita as margens do layout, não a largura da tela).
 - O `AdView` é destruído em `DisposableEffect` quando sai da composição, evitando vazamento de memória.
 - `MobileAds.initialize()` roda fora da main thread, no `Application`, para não atrasar a abertura do app.
-- Por padrão o projeto usa os **IDs de teste oficiais do Google**. Para usar IDs reais, sem commitá-los,
-  defina em `~/.gradle/gradle.properties`:
+- A altura do banner é reservada antes de o anúncio carregar, evitando que o layout "pule".
+- Por padrão o projeto usa os **IDs de teste oficiais do Google** (em `gradle.properties`). Para usar IDs reais
+  sem commitá-los, sobrescreva em `~/.gradle/gradle.properties`, que tem precedência:
 
 ```properties
 admobAppId=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY
@@ -75,8 +121,8 @@ admobBannerId=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
 ./gradlew testDebugUnitTest
 ```
 
-- `UserViewModelTest` — sucesso, erro de rede, manutenção do cache em caso de falha, retry.
-- `UserRepositoryImplTest` — mapeamento DTO → Entity → Domain e gravação no Room.
+- `:feature:users` → `UserViewModelTest` — sucesso, erro de rede, manutenção do cache em caso de falha, retry.
+- `:core:data` → `UserRepositoryImplTest` — mapeamento DTO → Entity → Domain e gravação no Room.
 
 ## 🚀 Como rodar
 

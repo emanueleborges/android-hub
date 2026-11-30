@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -12,5 +13,12 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 rootProject.name = "AndroidHub"
 include(":app")
+include(":feature:users")
+include(":core:domain")
+include(":core:data")
+include(":core:designsystem")
+include(":core:ads")
